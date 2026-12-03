@@ -13,7 +13,7 @@ To start, make sure you have a C++ compiler installed with a minimum version of 
 - g++ -std=c++17 -I .. mqekf_test.cpp mqekf.cpp -o main
     - This compiles the MEFK code and the MEKF tester
 
-- ./main.exe <CSV input> 
+- ./main.exe "CSV input" 
     - example: ./main.exe ../data/midas_booster_flight.csv
     - This runs the tester 
 
