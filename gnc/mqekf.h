@@ -3,7 +3,7 @@
 #include "sensor_data.h" // for sim
 #include "Buffer.h"      // for sim
 
-#include <../Eigen/Eigen>
+#include "../Eigen/Eigen"
 
 class QuaternionMEKF
 {
@@ -26,7 +26,6 @@ public:
     Eigen::Matrix<float, 3, 1> quatToEuler(const Eigen::Matrix<float,4,1> & q);
     double calculate_tilt();
     Eigen::Matrix<float, 3, 1> get_acc_prediction() const {    return accelerometer_measurement_func();}
-    
 
 private:
     Eigen::Quaternion<float> qref;

@@ -6,6 +6,24 @@ This branch should work for both windows and mac.
 ## Getting Started
 To start, make sure you have a C++ compiler installed with a minimum version of 17. Otherwise, clamp will not work. Make sure you have all the requirements installed as well. Create a data folder in root and save the data files there, Ex: "./data/MIDAS_Booster.csv". Then, create an output folder in root.
 
+## MEKF
+
+- cd into gnc folder 
+
+- g++ -std=c++17 -I .. mqekf_test.cpp mqekf.cpp -o main
+    - This compiles the MEFK code and the MEKF tester
+
+- ./main.exe <CSV input> 
+    - example: ./main.exe ../data/midas_booster_flight.csv
+    - This runs the tester 
+
+- in output folder there will be ../output/mqekf_quaternion_output.csv
+    - This is your testers output
+
+- plot this in ../plotters/mqekf_visualizer.py
+    - This will plot from the csv
+
+
 ## Creating virtual env (optional)
 
 python3 -m venv venv
@@ -78,6 +96,9 @@ Specify custom input/output files:
 Stop at a specific state:
 ./automated.sh -s STATE_COAST
 
+
+
+
 ## Branch Conventions (follow these to the best of your abilities)
 
 `feature/my-feature`: for something new
@@ -97,3 +118,4 @@ Skip plotting:
 
 Combine options:
 ./automated.sh -i data/file.csv -s STATE_COAST --interactive
+
