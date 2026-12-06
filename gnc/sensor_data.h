@@ -66,6 +66,7 @@ struct KalmanData {
     Velocity velocity;
     Acceleration acceleration;
     float altitude;
+    float NIS; 
 };
 
 enum class FSMState {

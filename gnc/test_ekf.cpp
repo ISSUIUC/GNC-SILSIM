@@ -29,7 +29,7 @@ struct FlightData
     FSMState fsm;
     KalmanData kalman;
     Pyro pyro;
-
+    float NIS; 
     float barometer_altitude;
     float highg_ax, highg_ay, highg_az;
 };
@@ -365,6 +365,7 @@ public:
                           << current_state.velocity.vy << ", " << current_state.velocity.vz << ")" << std::endl;
                 std::cout << "Acceleration: (" << current_state.acceleration.ax << ", "
                           << current_state.acceleration.ay << ", " << current_state.acceleration.az << ")" << std::endl;
+                std::cout << "NIS: " << current_state.NIS << std::endl;
                 std::cout << "---" << std::endl;
             }
 
@@ -383,7 +384,7 @@ public:
             return;
         }
 
-        file << "timestamp,pos_x,pos_y,pos_z,vel_x,vel_y,vel_z,acc_x,acc_y,acc_z,altitude,fsm,raw_gps_latitude,raw_gps_longitude,raw_gps_altitude,raw_baro_alt,raw_highg_ax,raw_highg_ay,raw_highg_az" << std::endl;
+        file << "timestamp,pos_x,pos_y,pos_z,vel_x,vel_y,vel_z,acc_x,acc_y,acc_z,altitude,fsm,raw_gps_latitude,raw_gps_longitude,raw_gps_altitude,raw_baro_alt,raw_highg_ax,raw_highg_ay,raw_highg_az,NIS" << std::endl;
 
         for (size_t i = 0; i < results.size() && i < flight_data.size(); i++)
         {
@@ -409,7 +410,8 @@ public:
                  << data.barometer_altitude << ","
                  << data.highg_ax << ","
                  << data.highg_ay << ","
-                 << data.highg_az << std::endl;
+                 << data.highg_az << ","
+                 << result.NIS << std::endl;
         }
 
         file.close();

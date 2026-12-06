@@ -29,7 +29,6 @@ EKF::EKF() : KalmanFilter()
 void EKF::initialize(RocketSystems *args)
 {
     float sum = 0;
-
     for (int i = 0; i < 30; i++)
     {
         Barometer barometer = args->rocket_data.barometer.getRecent();
@@ -164,6 +163,8 @@ void EKF::update(Barometer &barometer, Acceleration &acceleration, Eigen::Quater
 
         gps_latitude_last = lat;
         gps_longitude_last = lon;
+        NIS = innovation.transpose() * S.inverse() * innovation; 
+
     }
     else
     {
@@ -184,7 +185,8 @@ void EKF::update(Barometer &barometer, Acceleration &acceleration, Eigen::Quater
         // Update state and covariance
         x_k = x_priori + K * innovation;
         P_k = (identity - K * H_baro) * P_priori;
-    }
+        // NIS = innovation.transpose() * S.inverse() * innovation;
+    } 
 
     // Update output state structure
     kalman_state.state_est_pos_x = x_k(0, 0);
@@ -199,6 +201,7 @@ void EKF::update(Barometer &barometer, Acceleration &acceleration, Eigen::Quater
     state.position = (Position){kalman_state.state_est_pos_x, kalman_state.state_est_pos_y, kalman_state.state_est_pos_z};
     state.velocity = (Velocity){kalman_state.state_est_vel_x, kalman_state.state_est_vel_y, kalman_state.state_est_vel_z};
     state.acceleration = (Acceleration){kalman_state.state_est_accel_x, kalman_state.state_est_accel_y, kalman_state.state_est_accel_z};
+    state.NIS = NIS; // Update NIS in the state structure
 }
 
 /**

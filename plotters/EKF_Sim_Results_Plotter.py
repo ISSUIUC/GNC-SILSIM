@@ -185,7 +185,7 @@ def plot_ekf_results(csv_file="output/results.csv"):
                     if s not in used_states_order:
                         used_states_order.append(s)
                     prev = s
-    
+    plot_NIS(df)
     axes1[0, 0].plot(time, df['pos_x'], 'b-', linewidth=1)
     axes1[0, 0].set_title('Position X (Altitude)')
     axes1[0, 0].set_ylabel('Position (m)')
@@ -353,6 +353,15 @@ def plot_ekf_results(csv_file="output/results.csv"):
     print(f"\nFinal position: ({df['pos_x'].iloc[-1]:.2f}, {df['pos_y'].iloc[-1]:.2f}, {df['pos_z'].iloc[-1]:.2f}) m")
     print(f"Final velocity: ({df['vel_x'].iloc[-1]:.2f}, {df['vel_y'].iloc[-1]:.2f}, {df['vel_z'].iloc[-1]:.2f}) m/s")
 
+def plot_NIS(df): 
+    plt.figure(figsize=(10, 6))
+    plt.plot(df['timestamp'], df['NIS'], label='NIS', color='blue')
+    plt.title('Normalized Innovation Squared (NIS) Over Time')
+    plt.xlabel('Time (s)')
+    plt.ylabel('NIS')
+    plt.legend()
+  
+
 def main():
     if len(sys.argv) > 1:
         csv_file = sys.argv[1]
@@ -362,6 +371,7 @@ def main():
         # csv_file1 = "output/TeleMega (AL3, EEPROM).csv"
     
     plot_ekf_results(csv_file)
+
     # benchmark_results(csv_file1, csv_file2)
 
 if __name__ == "__main__":
