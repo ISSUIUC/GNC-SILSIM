@@ -1,6 +1,6 @@
 # CSV files - flight data and results
 *.csv
-/MIDAS Sustainer (Trimmed CSV).csv
+!data_example/MIDAS_booster.csv
 
 # Build artifacts
 build/
@@ -36,8 +36,3 @@ venv/
 .venv/
 .env/
 local.env
-
-# Results and output files
-results*.csv
-test_*.csv
-output*.csv

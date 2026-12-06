@@ -63,6 +63,7 @@ private:
     float gps_longitude_original = 0.0f;
     float gps_latitude_last = 0.0f;
     float gps_longitude_last = 0.0f;
+    float sigma_accel_RMS = 0.4689955754256966f; // Default RMS for  noise, can be updated based on sensor data
 };
 
 

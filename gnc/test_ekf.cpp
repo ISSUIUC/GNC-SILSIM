@@ -354,20 +354,20 @@ public:
             KalmanData current_state = ekf.getState();
             results.push_back(current_state);
 
-            if (i % 1000 == 0)
-            {
-                std::cout << "Processed " << i << " data points" << std::endl;
-                std::cout << "Time: " << (data.timestamp - start_time) / 1000.0f << "s" << std::endl;
-                std::cout << "FSM: " << fsmToString(current_fsm) << std::endl;
-                std::cout << "Position: (" << current_state.position.px << ", "
-                          << current_state.position.py << ", " << current_state.position.pz << ")" << std::endl;
-                std::cout << "Velocity: (" << current_state.velocity.vx << ", "
-                          << current_state.velocity.vy << ", " << current_state.velocity.vz << ")" << std::endl;
-                std::cout << "Acceleration: (" << current_state.acceleration.ax << ", "
-                          << current_state.acceleration.ay << ", " << current_state.acceleration.az << ")" << std::endl;
-                std::cout << "NIS: " << current_state.NIS << std::endl;
-                std::cout << "---" << std::endl;
-            }
+            // if (i % 1000 == 0)
+            // {
+            //     std::cout << "Processed " << i << " data points" << std::endl;
+            //     std::cout << "Time: " << (data.timestamp - start_time) / 1000.0f << "s" << std::endl;
+            //     std::cout << "FSM: " << fsmToString(current_fsm) << std::endl;
+            //     std::cout << "Position: (" << current_state.position.px << ", "
+            //               << current_state.position.py << ", " << current_state.position.pz << ")" << std::endl;
+            //     std::cout << "Velocity: (" << current_state.velocity.vx << ", "
+            //               << current_state.velocity.vy << ", " << current_state.velocity.vz << ")" << std::endl;
+            //     std::cout << "Acceleration: (" << current_state.acceleration.ax << ", "
+            //               << current_state.acceleration.ay << ", " << current_state.acceleration.az << ")" << std::endl;
+            //     std::cout << "NIS: " << current_state.NIS << std::endl;
+            //     std::cout << "---" << std::endl;
+            // }
 
             last_timestamp = data.timestamp;
         }
@@ -415,7 +415,8 @@ public:
         }
 
         file.close();
-        std::cout << "Results saved to " << filename << std::endl;
+        //std::cout << "Results saved to " << filename << std::endl;
+        std::cout << "Results saved!" << std::endl;
     }
 
 private:

@@ -276,20 +276,21 @@ void EKF::setQ(float dt, float sd)
 
     Q.setZero();
     // X axis
-    Q(0, 0) = pow(dt, 4) / 4.0f * accel_RMS * accel_RMS;
-    Q(0, 1) = pow(dt, 3) / 2.0f * accel_RMS * accel_RMS;
+    Q(0, 0) = pow(dt, 4) / 4.0f * sigma_accel_RMS * sigma_accel_RMS;
+    Q(0, 1) = pow(dt, 3) / 2.0f * sigma_accel_RMS * sigma_accel_RMS;
     Q(1, 0) = Q(0, 1);
-    Q(1, 1) = pow(dt, 2) * accel_RMS * accel_RMS;
+    Q(1, 1) = pow(dt, 2) * sigma_accel_RMS * sigma_accel_RMS;
     // Y axis
-    Q(2, 2) = pow(dt, 4) / 4.0f * accel_RMS * accel_RMS;
-    Q(2, 3) = pow(dt, 3) / 2.0f * accel_RMS * accel_RMS;
+    Q(2, 2) = pow(dt, 4) / 4.0f * sigma_accel_RMS * sigma_accel_RMS;
+    Q(2, 3) = pow(dt, 3) / 2.0f * sigma_accel_RMS * sigma_accel_RMS;
     Q(3, 2) = Q(2, 3);
-    Q(3, 3) = pow(dt, 2) * accel_RMS * accel_RMS;
+    Q(3, 3) = pow(dt, 2) * sigma_accel_RMS * sigma_accel_RMS;
     // Z axis
-    Q(4, 4) = pow(dt, 4) / 4.0f * accel_RMS * accel_RMS;
-    Q(4, 5) = pow(dt, 3) / 2.0f * accel_RMS * accel_RMS;
+    Q(4, 4) = pow(dt, 4) / 4.0f * sigma_accel_RMS * sigma_accel_RMS;
+    Q(4, 5) = pow(dt, 3) / 2.0f * sigma_accel_RMS * sigma_accel_RMS;
     Q(5, 4) = Q(4, 5);
-    Q(5, 5) = pow(dt, 2) * accel_RMS * accel_RMS;
+    Q(5, 5) = pow(dt, 2) * sigma_accel_RMS * sigma_accel_RMS;
+    std::cout << "sigma_used " << sigma_accel_RMS << std::endl;
 }
 
 /**
