@@ -7,26 +7,19 @@
 
 QuaternionMEKF::QuaternionMEKF()
 {
-    sigma_a = {accel_noise_density_x * sqrt(s_dt) * 1e-6 * 9.81, accel_noise_density_y * sqrt(s_dt) * 1e-6 * 9.81, accel_noise_density_z * sqrt(s_dt) * 1e-6 * 9.81}; // ug/sqrt(Hz) *sqrt(thread speed). values are from datasheet
-    sigma_g = {gyro_RMS_noise * M_PI / 180, gyro_RMS_noise * M_PI / 180, gyro_RMS_noise * M_PI / 180};                                                 // 0.1 deg/s
-    sigma_m = {mag_noise*1e-4 / sqrt(3), mag_noise*1e-4 / sqrt(3), mag_noise*1e-4 / sqrt(3)};                                                 // 0.4 mG -> T, it is 0.4 total so we divide by sqrt3
 
-    Q = initialize_Q(sigma_g);
-    
-
-    Eigen::Matrix<float, 6, 1> sigmas;
-    sigmas << sigma_a, sigma_m;
-    R = sigmas.array().square().matrix().asDiagonal();
-
-    qref.setIdentity(); // 1,0,0,0
+    Q = initialize_Q(sigma_a, sigma_g, accel_walk, gyro_walk);
+    initialize_R(sigma_gps);
+    initialize_P();
+    qref.setIdentity(); // 1, 0, 0, 0
     x.setZero();
-    P.setZero();
-    P.block<3, 3>(0, 0) = Pq0 * Eigen::Matrix3f::Identity();
-    P.block<3, 3>(3, 3) = Pb0 * Eigen::Matrix3f::Identity();
-    
+    error.setZero();
+    integral.setZero();
+    elapsed_time = 0.0f;
+
 }
 
-void QuaternionMEKF::time_update(Eigen::Matrix<float, 3, 1> const &gyr, float Ts)
+void QuaternionMEKF::time_update(Eigen::Matrix<float, 3, 1> const &gyr, float Ts) // our predict is this 
 {
     set_transition_matrix(gyr - x.tail(3), Ts);
 
@@ -150,59 +143,6 @@ void QuaternionMEKF::measurement_update(Eigen::Matrix<float, 3, 1> const &acc, E
     }
 }
 
-
-void QuaternionMEKF::measurement_update_partial(
-    Eigen::Matrix<float, 3, 1> const& meas,
-    Eigen::Ref<Eigen::Matrix<float, 3, 1> const> const& vhat,
-    Eigen::Ref<Eigen::Matrix<float, 3, 3> const> const& Rm)
-{
-    // Predicted measurement Jacobian
-    Eigen::Matrix<float, 3, 3> const C1 = skew_symmetric_matrix(vhat);
-
-    Eigen::Matrix<float, 3, 6> C;
-    
-    C << C1, Eigen::Matrix<float, 3, 3>::Zero();
-    
-   
-
-    // Innovation
-    Eigen::Matrix<float, 3, 1> const inno = meas - vhat;
-
-    // Innovation covariance
-    Eigen::Matrix<float, 3, 3> const s = C * P * C.transpose() + Rm;
-
-    // K = P * C.T * s^-1
-    Eigen::FullPivLU<Eigen::Matrix<float, 3, 3>> lu(s);
-    if (lu.determinant() != 0 )
-    {
-        Eigen::Matrix<float, 6, 3> const K =  P * C.transpose() * lu.inverse();
-
-        // State update
-        x += K * inno;
-
-        // Joseph form covariance update
-        Eigen::Matrix<float, 6, 6> const temp =
-            Eigen::Matrix<float, 6, 6>::Identity() - K * C;
-        P = temp * P * temp.transpose() + K * Rm * K.transpose();
-
-        // Apply correction to reference quaternion (small-angle approx)
-        Eigen::Quaternion<float> corr(
-            1.0f,
-            0.5f * x(0),
-            0.5f * x(1),
-            0.5f * x(2));
-        corr.normalize();
-        qref = qref * corr;
-
-        // Reset attitude error states
-        x(0) = 0.0f;
-        x(1) = 0.0f;
-        x(2) = 0.0f;
-    }
-}
-
-
-
 Eigen::Matrix<float, 4, 1> QuaternionMEKF::quaternion() 
 {
     return qref.coeffs();
@@ -232,55 +172,33 @@ Eigen::Matrix<float, 3, 3> QuaternionMEKF::skew_symmetric_matrix(const Eigen::Re
     return M;
 }
 
-Eigen::Matrix<float, 3, 1> QuaternionMEKF::accelerometer_measurement_func() const
-{
-    return qref.inverse() * v1ref;
-}
 
-Eigen::Matrix<float, 3, 1> QuaternionMEKF::magnetometer_measurement_func() const
+Eigen::Matrix<float, 12, 12> QuaternionMEKF::initialize_Q(float sigma_a, float sigma_g, float accel_w, float gyro_w)
 {
-    return qref.inverse() * v2ref;
-}
-
-Eigen::Matrix<float, 6, 6> QuaternionMEKF::initialize_Q(Eigen::Matrix<float, 3, 1> sigma_g)
-{
-    Eigen::Matrix<float, 6, 6> Q = Eigen::Matrix<float, 6, 6>::Zero();
-    Q.block<3,3>(0,0) = sigma_g.array().square().matrix().asDiagonal();
-    Q.block<3,3>(3,3) = 1e-12 * Eigen::Matrix3f::Identity();
+    Eigen::Matrix<float, 12, 12> Q = Eigen::Matrix<float, 12, 12>::Zero();
+    Q.block<3,3>(0,0).diagonal().setConstant(sigma_a * sigma_a);
+    Q.block<3,3>(3,3).diagonal().setConstant(sigma_g * sigma_g);
+    Q.block<3,3>(6,6).diagonal().setConstant(accel_w* accel_w);
+    Q.block<3,3>(9,9).diagonal().setConstant(gyro_w*gyro_w);
     return Q;
-
-
 }
 
-
-void QuaternionMEKF::initialize_from_acc_mag(Eigen::Matrix<float, 3, 1> const &acc, Eigen::Matrix<float, 3, 1> const &mag)
+void QuaternionMEKF::initialize_R(float sigma_gps)
 {
-    float const anorm = acc.norm();
-    v1ref << 1.0f, 0.0f, 0.0f;
-
-    
-    Eigen::Matrix<float, 3, 1> const acc_normalized = acc / anorm;
-    Eigen::Matrix<float, 3, 1> const mag_normalized = mag.normalized();
-
-    Eigen::Matrix<float, 3, 1> const Rx = acc_normalized;
-    Eigen::Matrix<float, 3, 1> const Rz = Rx.cross(mag_normalized).normalized();
-    Eigen::Matrix<float, 3, 1> const Ry = Rz.cross(Rx).normalized();
-
-    // Construct the rotation matrix
-    Eigen::Matrix<float, 3, 3> const R = (Eigen::Matrix<float, 3, 3>() << Rx, Ry, Rz).finished();
-
-    // Eigen can convert it to a quaternion
-    qref = R.transpose();
-
-    // Reference magnetic field vector
-    v2ref = (qref * mag_normalized).normalized();
-    std::cout << "acc_n:  " << acc.normalized().transpose() << std::endl;
-    std::cout << "v1hat:  " << (qref.inverse() * v1ref).transpose() << std::endl;
-    std::cout << "mag_n:  " << mag.normalized().transpose() << std::endl;  
-    std::cout << "v2hat:  " << (qref.inverse() * v2ref).transpose() << std::endl;
-    std::this_thread::sleep_for(std::chrono::milliseconds(2000));
-
+    R = Eigen::Matrix<float, 3,3>::Identity();
+    R = R * sigma_gps * sigma_gps; 
 }
+
+void QuaternionMEKF::initialize_P()
+{
+    P = Eigen::Matrix<float, 12,12>::Zero(); 
+    P.block<3,3>(0,0).diagonal().setConstant(sigma_v * sigma_v);
+    P.block<3,3>(3,3).diagonal().setConstant(sigma_th  * sigma_th);
+    P.block<3,3>(6,6).diagonal().setConstant(sigma_ba * sigma_ba);
+    P.block<3,3>(9,9).diagonal().setConstant(sigma_bg * sigma_bg);
+}
+
+
 
 Eigen::Matrix<float, 3, 1> QuaternionMEKF::gyroscope_bias() 
 {

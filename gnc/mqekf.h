@@ -10,50 +10,47 @@ class QuaternionMEKF
 public:
     QuaternionMEKF();
 
-    void initialize_from_acc_mag(Eigen::Matrix<float, 3, 1> const &acc, Eigen::Matrix<float, 3, 1> const &mag);
+    // void initialize_from_acc_mag(Eigen::Matrix<float, 3, 1> const &acc, Eigen::Matrix<float, 3, 1> const &mag);
     void time_update(Eigen::Matrix<float, 3, 1> const &gyr, float Ts);
     void measurement_update(Eigen::Matrix<float, 3, 1> const &acc, Eigen::Matrix<float, 3, 1> const &mag);
-    void measurement_update_partial(
-    Eigen::Matrix<float, 3, 1> const& meas,
-    Eigen::Ref<Eigen::Matrix<float, 3, 1> const> const& vhat,
-    Eigen::Ref<Eigen::Matrix<float, 3, 3> const> const& Rm);
     Eigen::Matrix<float, 4, 1> quaternion();
-    Eigen::Matrix<float, 6, 6> covariance();
     Eigen::Matrix<float, 3, 1> gyroscope_bias();
-    Eigen::Matrix<float, 3, 1> accelerometer_measurement_func() const;
     Eigen::Matrix<float, 3, 3> Racc, Rmag;
 
     Eigen::Matrix<float, 3, 1> quatToEuler(const Eigen::Matrix<float,4,1> & q);
     double calculate_tilt();
-    Eigen::Matrix<float, 3, 1> get_acc_prediction() const {    return accelerometer_measurement_func();}
+    // Eigen::Matrix<float, 3, 1> get_acc_prediction() const {    return accelerometer_measurement_func();}
+
+
 
 private:
     Eigen::Quaternion<float> qref;
 
-    Eigen::Matrix<float, 3, 1> v1ref;
-    Eigen::Matrix<float, 3, 1> v2ref;
-
     // State
-    Eigen::Matrix<float, 6, 1> x;
+    Eigen::Matrix<float, 9, 1> x; // seperate the quaternion v, ba, bg
+    Eigen::Matrix<float, 12 ,1> error; // dv, d0, dba, dbg 
+
+    // GPS 
+    Eigen::Matrix<float, 3,1> integral; 
+    float elapsed_time = 0.0f; 
+
+
     // State covariance
-    Eigen::Matrix<float, 6, 6> P;
+    Eigen::Matrix<float, 12, 12> P;
 
     // Quaternion update matrix
     Eigen::Matrix<float, 4, 4> F;
 
     
-    Eigen::Matrix<float, 6, 6> R;
-    Eigen::Matrix<float, 6, 6> Q;
+    Eigen::Matrix<float, 12, 12> Q;
 
     void set_transition_matrix(const Eigen::Ref<const Eigen::Matrix<float, 3, 1>> &gyr, float Ts);
     Eigen::Matrix<float, 3, 3> skew_symmetric_matrix(const Eigen::Ref<const Eigen::Matrix<float, 3, 1>> &vec) const;
-    Eigen::Matrix<float, 3, 1> magnetometer_measurement_func() const;
 
-    static Eigen::Matrix<float, 6, 6> initialize_Q(Eigen::Matrix<float, 3, 1> sigma_g);
-    Eigen::Matrix<float, 3, 1> sigma_a; // ug/sqrt(Hz) *sqrt(hz). values are from datasheet
-    Eigen::Matrix<float, 3, 1> sigma_g;  // 0.1 deg/s
-    Eigen::Matrix<float, 3, 1> sigma_m;  // 0.4 mG -> T, it is 0.4 total so we divide by sqrt3
-
+    static Eigen::Matrix<float, 12, 12> initialize_Q(float sigma_a, float sigma_g, float accel_w, float gyro_w); 
+    Eigen::Matrix<float, 3,3> R;    
+    void initialize_R(float sigma_gps);
+    void initialize_P();
 };
 
 extern QuaternionMEKF qmekf;

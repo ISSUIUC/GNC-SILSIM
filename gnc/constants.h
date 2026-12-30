@@ -52,14 +52,21 @@ inline constexpr float accel_RMS = 0.2; // standard deviation of accelerometer n
 
 // MQEKF constants
 
-inline constexpr float accel_noise_density_x = 1000; // ug/sqrt(hz) from the accelerometer on MIDAS MINI. Assuming Acceleration noise density (high-g) in high-performance mode
-inline constexpr float accel_noise_density_y = 1000; // ug/sqrt(hz) from the accelerometer on MIDAS MINI
-inline constexpr float accel_noise_density_z = 1000; // ug/sqrt(hz) from the accelerometer on MIDAS MINI
-inline constexpr float gyro_RMS_noise = 3.8;         // mdps/√Hz
-inline constexpr float mag_noise = 0.6;              // mG
+inline constexpr float sigma_a = accel_RMS + 0.1f; // slightly less confident than ekf  ug/sqrt(hz) from the accelerometer on MIDAS MINI. Assuming Acceleration noise density (high-g) in high-performance mode
+inline constexpr float sigma_g = 0.02; // ug/sqrt(hz) from the accelerometer on MIDAS MINI
+inline constexpr float accel_walk = 0.005; // ug/sqrt(hz) from the accelerometer on MIDAS MINI
+inline constexpr float gyro_walk = 0.0005;         // mdps/√Hz
+inline constexpr float sigma_gps = 5; // scuffed and need verification this is hand tuned by me 
+inline constexpr float tau = 0.35f; // smoothing for gps jerk later on 
+inline constexpr float max_rate = 30.0f * pi / 180.0f; // max_rate of smooth 
 
-inline constexpr float Pq0 = 1e-6;
-inline constexpr float Pb0 = 1e-4;
+inline constexpr float sigma_v = 1.0f; 
+inline constexpr float sigma_th = 0.15f; 
+inline constexpr float sigma_ba = 0.2f; 
+inline constexpr float sigma_bg = 0.01f; 
+
+
+
 #elif SENSOR_MODE == TELEMEGA
 inline constexpr spectral_density_ = 13.0f;
 
