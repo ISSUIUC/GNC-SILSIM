@@ -19,23 +19,39 @@ QuaternionMEKF::QuaternionMEKF()
 
 }
 
-void QuaternionMEKF::time_update(Eigen::Matrix<float, 3, 1> const &gyr, float Ts) // our predict is this 
+void QuaternionMEKF::time_update(Eigen::Matrix<float, 3, 1> const &gyr, Eigen::Matrix<float, 3, 1> const &accel, float Ts) // our predict is this 
 {
-    set_transition_matrix(gyr - x.tail(3), Ts);
 
-    Eigen::Vector4f q; //necessary to reorder to w,x,y,z
-    q << qref.w(), qref.x(), qref.y(), qref.z();
+    prior_i = velocity_estimate() + velocity_error(); 
+    cur_accel = accel - accelerometer_bias();
+    cur_angle = (gyr - gyroscope_bias()) * Ts;
+    Eigen::Matrix<float, 3,3> ROT = qref.toRotationMatrix(); 
+    update_velocity_estimate(velocity_estimate() + (ROT * cur_accel -  G) * Ts); 
+    set_transition_matrix(cur_accel, cur_angle, Ts);
+    quat_update_only(cur_angle);
 
-    q = F * q;
+    P = F * P * F.transpose() + Q * Ts; // P update
 
-    qref = Eigen::Quaternionf(q(0), q(1), q(2), q(3));
-    qref.normalize();
+    // now calculate the bias/errors and apply smoothing for GPS convergence later on 
 
-    Eigen::Matrix<float, 6, 6> F_a;
-    // Slice 3x3 block from F
-    F_a << F.block(0, 0, 3, 3), (-Eigen::Matrix<float, 3, 3>::Identity() * Ts),
-        Eigen::Matrix<float, 3, 3>::Zero(), Eigen::Matrix<float, 3, 3>::Identity();
-    P = F_a * P * F_a.transpose() + Q; // P update
+    error = F * error; 
+    if (!error.isZero()){
+        Eigen::Matrix<float, 12, 1> step = error; 
+        float weight_input = Ts / tau; 
+        float smooth_weight =  ((12.0 * weight_input) / (12.0 + 6.0 * weight_input + weight_input * weight_input));// pade approximation 
+        step.segment(3,3) = smooth_weight * step.segment(3,3); 
+        float angle_step = step.segment(3,3).norm();
+        if (angle_step > max_rate * Ts)
+        {
+            step.segment(3,3) *= max_rate * Ts / angle_step;
+        } // max update allowed 
+
+        state_update(step);
+    }
+    integral = integral +  0.5 * Ts * (prior_i + velocity_estimate() + error.head(3)); 
+    elapsed_time = elapsed_time + Ts; 
+
+
 }
 
 
@@ -74,7 +90,7 @@ double QuaternionMEKF::calculate_tilt()
 }
 
 
-
+// NEEDS FIXED 
 void QuaternionMEKF::measurement_update(Eigen::Matrix<float, 3, 1> const &acc, Eigen::Matrix<float, 3, 1> const &mag)
 {
     // Predicted measurements
@@ -148,21 +164,22 @@ Eigen::Matrix<float, 4, 1> QuaternionMEKF::quaternion()
     return qref.coeffs();
 }
 
-void QuaternionMEKF::set_transition_matrix(Eigen::Ref<const Eigen::Matrix<float, 3, 1>> const &gyr, float Ts)
+void QuaternionMEKF::set_transition_matrix(Eigen::Ref<const Eigen::Matrix<float, 3, 1>> const &a,Eigen::Ref<const Eigen::Matrix<float, 3, 1>> const &angle,float Ts)
 {
-    Eigen::Matrix<float, 3, 1> const delta_theta = gyr * Ts;
-    float un = delta_theta.norm();
-    if (un == 0)
-        un = std::numeric_limits<float>::min();
+    Eigen::Matrix<float, 3, 3> const ROT = qref.toRotationMatrix();
 
-    Eigen::Matrix<float, 4, 4> const Omega = (Eigen::Matrix<float, 4, 4>() << -skew_symmetric_matrix(delta_theta), delta_theta,
-                           -delta_theta.transpose(), 0)
-                              .finished();
+    Eigen::Quaternion<float> dq(1.0f, 0.5f * angle(0),0.5f * angle(1), 0.5f * angle(2));
+    dq.normalize();
 
-    F = std::cos(0.5f * un) * Eigen::Matrix<float, 4, 4>::Identity() + std::sin(0.5f  * un) / un * Omega;
+    F.setIdentity();
+
+    F.block<3, 3>(0, 3) = -ROT * skew_symmetric_matrix(a) * Ts;
+    F.block<3, 3>(0, 6) = -ROT * Ts;
+    F.block<3, 3>(3, 3) = dq.toRotationMatrix().transpose();
+    F.block<3, 3>(3, 9) = -Eigen::Matrix<float, 3, 3>::Identity() * Ts;
 }
 
-Eigen::Matrix<float, 3, 3> QuaternionMEKF::skew_symmetric_matrix(const Eigen::Ref<const Eigen::Matrix<float, 3, 1>> &vec) const
+Eigen::Matrix<float, 3, 3> QuaternionMEKF::skew_symmetric_matrix(const Eigen::Ref<const Eigen::Matrix<float, 3, 1>> &vec) 
 {
     Eigen::Matrix<float, 3, 3> M;
     M << 0, -vec(2), vec(1),
@@ -205,6 +222,70 @@ Eigen::Matrix<float, 3, 1> QuaternionMEKF::gyroscope_bias()
     return x.tail(3);
 }
 
+Eigen::Matrix<float, 3, 1> QuaternionMEKF::velocity_estimate() 
+{
+    return x.head(3);
+}
+
+void QuaternionMEKF::update_velocity_estimate(Eigen::Matrix<float, 3,1> val ) 
+{
+    x.head(3) =  val;
+}
+
+void QuaternionMEKF::update_bg_estimate(Eigen::Matrix<float, 3,1> val ) 
+{
+    x.tail(3) =  val;
+}
+void QuaternionMEKF::update_ba_estimate(Eigen::Matrix<float, 3,1> val ) 
+{
+    x.segment(3, 3) =  val;
+}
+
+Eigen::Matrix<float, 3, 1> QuaternionMEKF::accelerometer_bias() 
+{
+    return x.segment(3, 3);
+}
+
+Eigen::Matrix<float, 3, 1> QuaternionMEKF::velocity_error()
+{
+    return error.head(3);
+}
+
+Eigen::Matrix<float, 3, 1> QuaternionMEKF::attitude_error()
+{
+    return error.segment(3, 3);
+}
+
+Eigen::Matrix<float, 3, 1> QuaternionMEKF::accelerometer_bias_error()
+{
+    return error.segment(6, 3);
+}
+
+Eigen::Matrix<float, 3, 1> QuaternionMEKF::gyroscope_bias_error()
+{
+    return error.tail(3);
+}
+
+void QuaternionMEKF::quat_update_only(const Eigen::Matrix<float, 3, 1> &angle)
+{
+    Eigen::Quaternion<float> dq(1.0f, 0.5f * angle(0), 0.5f * angle(1), 0.5f * angle(2));
+    qref = qref * dq;
+    qref.normalize();
+}
+
+void QuaternionMEKF::state_update(const Eigen::Matrix<float, 12, 1> &dx)
+{
+    update_velocity_estimate(velocity_estimate() + dx.head(3));
+    quat_update_only(dx.segment(3, 3));
+    update_ba_estimate(accelerometer_bias() + dx.segment(6, 3));
+    update_bg_estimate(gyroscope_bias() + dx.tail(3));
+
+    Eigen::Matrix<float, 12, 12> J = Eigen::Matrix<float, 12, 12>::Identity();
+    J.block<3, 3>(3, 3) -= 0.5f * skew_symmetric_matrix(dx.segment(3, 3));
+    error = J * (error - dx);
+    P = J * P * J.transpose();
+    P = ((P + P.transpose()) * 0.5f).eval();
+}
 
 
 Eigen::Matrix<float, 3, 1> QuaternionMEKF::quatToEuler(const Eigen::Matrix<float,4,1> & q)
