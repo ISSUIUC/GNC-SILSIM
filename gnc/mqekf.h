@@ -27,6 +27,8 @@ public:
     void update_bg_estimate(Eigen::Matrix<float, 3,1> val);  
     void update_ba_estimate(Eigen::Matrix<float, 3,1> val);  
     
+    Eigen::Matrix<float, 3,1>  QuaternionMEKF::reset_integral(); 
+
 
 
     Eigen::Matrix<float, 3, 3> Racc, Rmag;

@@ -90,73 +90,10 @@ double QuaternionMEKF::calculate_tilt()
 }
 
 
-// NEEDS FIXED 
-void QuaternionMEKF::measurement_update(Eigen::Matrix<float, 3, 1> const &acc, Eigen::Matrix<float, 3, 1> const &mag)
+void QuaternionMEKF::measurement_update(Eigen::Matrix<float, 3, 1> const &vel)
 {
-    // Predicted measurements
-
-    if (acc(0) < 0 ) // Check if the norm of the accelerometer measurement is in boost
-    {
-       Eigen::Matrix<float, 3, 3> Rm = sigma_m.array().square().matrix().asDiagonal(); 
-       measurement_update_partial(mag, magnetometer_measurement_func(), Rm);
-       return; 
-    }
-
-
-    Eigen::Matrix<float, 3, 1> const v1hat = accelerometer_measurement_func();
-    Eigen::Matrix<float, 3, 1> const v2hat = magnetometer_measurement_func();
-
-    Eigen::Matrix<float, 3, 3> const C1 = skew_symmetric_matrix(v1hat);
-    Eigen::Matrix<float, 3, 3> const C2 = skew_symmetric_matrix(v2hat);
-
-    Eigen::Matrix<float, 6, 6> C;
-    C << C1, Eigen::Matrix<float, 3, 3>::Zero(),
-        C2, Eigen::Matrix<float, 3, 3>::Zero();
-
-    Eigen::Matrix<float, 6, 1> yhat;
-    yhat << v1hat,
-        v2hat;
-
-    Eigen::Matrix<float, 6, 1> y;
-    y << acc.normalized(),
-        mag.normalized();
-
-    Eigen::Matrix<float, 6, 1> inno = y - yhat;
-
-    Eigen::Matrix<float, 6, 6> const s = C * P * C.transpose() + R;
-
-    // K = P * C.float *(s)^-1
-    // K * s = P*C.float
-
-    // This is the form
-    // x * A = b
-    // Which can be solved with the code below
-    Eigen::FullPivLU<Eigen::Matrix<float, 6, 6>> lu(s); //  LU decomposition of s
-    //std::cout << "det(s): " << s.determinant() << std::endl;
-    //std::cout << "inversion " << lu.isInvertible() << std::endl;
-    if (lu.determinant() != 0)
-    {
-        Eigen::Matrix<float, 6, 6> const K = P * C.transpose() * lu.inverse(); // gain
-        
-        x += K * inno; // applying correction???
-        //std::cout << "bias: " << x(3)  << " " << x(4) << " " << x(5) << std::endl;
-        //std::cout << "inno: " << inno.transpose() << std::endl;
-        //std::cout << "K*inno: " << (K * inno).transpose() << std::endl;
-        //std::cout << "K * inno: " << K * inno << std::endl;
-        // Joseph form of covariance measurement update
-        Eigen::Matrix<float, 6, 6> const temp = Eigen::Matrix<float, 6, 6>::Identity() - K * C;
-        P = temp * P * temp.transpose() + K * R * K.transpose(); // covariance update???
-        // Apply correction to qref
-        Eigen::Quaternion<float> corr(1, 0.5f  * x(0), 0.5f  * x(1), 0.5f  * x(2)); // small angle approx????
-        corr.normalize();
-        qref = qref * corr; // multiply quaternions from ref???????
-
-        // We only want to reset the quaternion part of the state
-        x(0) = 0;
-        x(1) = 0;
-        x(2) = 0;
-
-    }
+    
+   
 }
 
 Eigen::Matrix<float, 4, 1> QuaternionMEKF::quaternion() 
@@ -285,6 +222,16 @@ void QuaternionMEKF::state_update(const Eigen::Matrix<float, 12, 1> &dx)
     error = J * (error - dx);
     P = J * P * J.transpose();
     P = ((P + P.transpose()) * 0.5f).eval();
+}
+
+Eigen::Matrix<float, 3,1>  QuaternionMEKF::reset_integral(){
+    if (elapsed_time <= 0.0f)
+        return Eigen::Matrix<float, 3, 1>::Zero();
+
+    Eigen::Matrix<float, 3,1> mean = integral / elapsed_time; 
+    integral.setZero();
+    elapsed_time = 0.0f; 
+    return mean;
 }
 
 
